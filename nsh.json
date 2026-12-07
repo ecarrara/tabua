@@ -1,0 +1,18 @@
+{
+  "name": "Tabua",
+  "id": "app.tabua",
+  "version": "1.0.0",
+  "build": 1,
+  "theme": {
+    "cssVars": {
+      "light": {
+        "result": "#15803d",
+        "variable": "#6d28d9"
+      },
+      "dark": {
+        "result": "#4ade80",
+        "variable": "#c4b5fd"
+      }
+    }
+  }
+}
