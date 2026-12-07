@@ -1,21 +1,18 @@
-name: Build
+name: Release
 
+# Publishing a release on GitHub packages the app for every platform and
+# attaches the packages to that release.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 env:
-  # The nsh release every job installs. Keep it in step with the one used locally.
+  # The nsh release every job installs. Keep it in step with ci.yml and the one used locally.
   NSH_VERSION: v0.8.1
+  TAG: ${{ github.event.release.tag_name }}
 
 jobs:
   test:
@@ -34,6 +31,8 @@ jobs:
     name: Package (${{ matrix.name }})
     needs: test
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -41,41 +40,41 @@ jobs:
           - name: linux
             os: ubuntu-latest
             args: --target linux
-            artifact: dist/*.tar.gz
+            files: dist/*.tar.gz
           # Signed with the debug key: installs with `adb install`, not for a store.
           - name: android
             os: ubuntu-latest
             args: --target android
-            artifact: dist/*.apk
+            files: dist/*.apk
           # Ad hoc signed: runs after the user allows it in Privacy & Security.
           # Apple silicon only: the prebuilt runner is the one of the machine's processor.
           - name: macos
             os: macos-latest
             args: --target macos
             app: true
-            artifact: dist/Tabua-macos.zip
+            files: dist/Tabua-macos-arm64.zip
           # Devices only take an app signed by Apple, so this is the simulator's.
           - name: ios-simulator
             os: macos-latest
             args: --target ios-simulator
             app: true
-            artifact: dist/Tabua-ios-simulator.zip
+            files: dist/Tabua-ios-simulator.zip
     steps:
       - uses: actions/checkout@v7
       - name: Install nsh
         run: |
           curl -fsSL "https://github.com/longbridge/nsh/releases/download/$NSH_VERSION/install.sh" | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The version is the release's tag without its `v`; the build number only grows.
       - name: Package
-        run: nsh package ${{ matrix.args }} --out dist
+        run: nsh package ${{ matrix.args }} --out dist --app-version "${TAG#v}" --build "$GITHUB_RUN_NUMBER"
       - name: List what was packaged
         run: ls -la dist
-      # An artifact upload drops the executable bits and symlinks of a bare `.app`.
+      # A bare `.app` is a directory: a release takes files.
       - name: Zip the app
         if: matrix.app
-        run: ditto -c -k --keepParent dist/Tabua.app "${{ matrix.artifact }}"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Tabua-${{ matrix.name }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: error
+        run: ditto -c -k --keepParent dist/Tabua.app "${{ matrix.files }}"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" ${{ matrix.files }} --clobber
