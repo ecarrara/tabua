@@ -37,28 +37,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Runs on a system with GTK 4.14 and WebKitGTK 6 (Ubuntu 24.04 and later).
           - name: linux
             os: ubuntu-latest
             args: --target linux
-            files: dist/*.tar.gz
+            built: dist/Tabua.tar.gz
+            asset: Tabua-linux-x86_64.tar.gz
           # Signed with the debug key: installs with `adb install`, not for a store.
           - name: android
             os: ubuntu-latest
             args: --target android
-            files: dist/*.apk
+            built: dist/Tabua.apk
+            asset: Tabua-android.apk
           # Ad hoc signed: runs after the user allows it in Privacy & Security.
           # Apple silicon only: the prebuilt runner is the one of the machine's processor.
           - name: macos
             os: macos-latest
             args: --target macos
-            app: true
-            files: dist/Tabua-macos-arm64.zip
+            built: dist/Tabua.app
+            asset: Tabua-macos-arm64.zip
           # Devices only take an app signed by Apple, so this is the simulator's.
           - name: ios-simulator
             os: macos-latest
             args: --target ios-simulator
-            app: true
-            files: dist/Tabua-ios-simulator.zip
+            built: dist/Tabua.app
+            asset: Tabua-ios-simulator.zip
     steps:
       - uses: actions/checkout@v7
       - name: Install nsh
@@ -71,10 +74,14 @@ jobs:
       - name: List what was packaged
         run: ls -la dist
       # A bare `.app` is a directory: a release takes files.
-      - name: Zip the app
-        if: matrix.app
-        run: ditto -c -k --keepParent dist/Tabua.app "${{ matrix.files }}"
+      - name: Name the file for the release
+        run: |
+          if [ -d "${{ matrix.built }}" ]; then
+            ditto -c -k --keepParent "${{ matrix.built }}" "${{ matrix.asset }}"
+          else
+            mv "${{ matrix.built }}" "${{ matrix.asset }}"
+          fi
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" ${{ matrix.files }} --clobber
+        run: gh release upload "$TAG" "${{ matrix.asset }}" --clobber
