@@ -3,10 +3,10 @@
 import { colorScheme, Image, platform, token, View, type ImageAsset, type JSX } from "nsh";
 import { Button, TitleBar } from "nsh/base";
 
-/** macOS draws the app's own title bar; elsewhere the system keeps its own. */
-export const OWN_TITLE_BAR = platform.os === "macos";
+/** macOS and Linux draw the app's own title bar; elsewhere the system keeps its own. */
+export const OWN_TITLE_BAR = platform.os === "macos" || platform.os === "linux";
 
-/** A pane's header row. On macOS it is also the window's title bar. */
+/** A pane's header row. On macOS and Linux it is also the window's title bar. */
 export function Bar(props: { children?: JSX.Element }) {
   const row = <View class="flex-1 h-12 flex-row items-center gap-1 px-3">{props.children}</View>;
   if (OWN_TITLE_BAR) return <TitleBar class="h-12 border-b border-border">{row}</TitleBar>;
